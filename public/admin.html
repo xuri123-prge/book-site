@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow">
+  <title>二手书撮合 · 后台管理</title>
+  <style>
+    :root {
+      --primary: #2457c5;
+      --primary-dark: #193f91;
+      --green: #137a3d;
+      --red: #b42318;
+      --orange: #a15c00;
+      --bg: #f4f6fa;
+      --card: #fff;
+      --text: #1f2937;
+      --muted: #667085;
+      --border: #dfe4ec;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); line-height: 1.55; padding-bottom: 40px; }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: wait; opacity: .65; }
+    .top { background: #172033; color: #fff; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .top h1 { margin: 0; font-size: 19px; }
+    .top button { background: #334155; color: #fff; border: 0; padding: 8px 14px; border-radius: 8px; }
+    .wrap { width: min(1100px, 100%); margin: 0 auto; padding: 18px 14px; }
+    .card { background: var(--card); border: 1px solid #e7ebf1; border-radius: 14px; padding: 18px; margin-bottom: 16px; box-shadow: 0 4px 16px rgba(31, 41, 55, .05); }
+    .card h2, .card h3 { margin-top: 0; }
+    .login-box { max-width: 430px; margin: 45px auto; }
+    label { display: block; font-size: 14px; font-weight: 600; margin: 12px 0 6px; }
+    input { width: 100%; padding: 11px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 16px; background: #fbfcfe; }
+    input:focus, button:focus-visible { outline: 3px solid rgba(36, 87, 197, .18); outline-offset: 1px; border-color: var(--primary); }
+    .btn { border: 0; border-radius: 9px; padding: 11px 16px; background: var(--primary); color: #fff; font-weight: 650; }
+    .btn:hover { background: var(--primary-dark); }
+    .btn.full { width: 100%; margin-top: 16px; }
+    .btn.small { padding: 7px 12px; font-size: 13px; }
+    .btn.match { background: var(--green); }
+    .btn.secondary { background: #eef4ff; color: var(--primary); border: 1px solid #bfd1f4; }
+    .err { color: var(--red); font-size: 14px; margin-top: 10px; }
+    .hint { font-size: 13px; color: var(--muted); }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; margin-bottom: 14px; }
+    .toolbar .spacer { flex: 1; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .tab { padding: 9px 16px; border: 0; border-radius: 20px; background: #e9edf4; color: var(--text); font-weight: 650; }
+    .tab.active { background: var(--primary); color: #fff; }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 900px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: #475467; background: #f8fafc; white-space: nowrap; }
+    .tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px; white-space: nowrap; }
+    .tag.buy { background: #eaf1ff; color: var(--primary); }
+    .tag.sell { background: #e7f7ed; color: var(--green); }
+    .tag.matched { background: #fff3df; color: var(--orange); }
+    .match-block { border: 1px solid var(--border); border-radius: 10px; padding: 13px; margin-bottom: 12px; }
+    .cand { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px dashed var(--border); flex-wrap: wrap; }
+    .cand .info { flex: 1; min-width: 230px; }
+    .score { display: inline-block; background: #eaf1ff; color: var(--primary); border-radius: 6px; padding: 2px 8px; font-weight: 750; white-space: nowrap; }
+    .notice-item { border-left: 4px solid var(--green); background: #f1faf4; padding: 11px 12px; border-radius: 8px; margin-top: 9px; font-size: 14px; }
+    .notice-item time { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; }
+    .empty { color: var(--muted); text-align: center; padding: 24px 0; }
+    .link-row { display: grid; grid-template-columns: 70px 1fr auto; gap: 8px; align-items: center; margin: 9px 0; }
+    .link-row input { font-family: Consolas, monospace; font-size: 13px; }
+    .qr-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+    .qr-box { text-align: center; border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .qr-box img { display: block; width: min(220px, 100%); height: auto; margin: 8px auto; background: #fff; }
+    .qr-box a { color: var(--primary); font-size: 14px; }
+    @media (max-width: 640px) {
+      .qr-grid { grid-template-columns: 1fr; }
+      .link-row { grid-template-columns: 1fr; }
+      .link-row label { margin: 0; }
+      .toolbar .spacer { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <h1>二手书撮合 · 后台管理</h1>
+    <button type="button" id="logoutBtn" style="display:none">退出登录</button>
+  </header>
+
+  <main class="wrap">
+    <section class="card login-box" id="authBox">
+      <h2 id="authTitle">后台登录</h2>
+      <p class="hint" id="authHint">正在检查管理员状态…</p>
+      <form id="authForm">
+        <label for="password">管理员密码</label>
+        <input type="password" id="password" minlength="8" maxlength="128" autocomplete="current-password" required>
+        <div id="confirmGroup" style="display:none">
+          <label for="confirmPassword">确认密码</label>
+          <input type="password" id="confirmPassword" minlength="8" maxlength="128" autocomplete="new-password">
+        </div>
+        <button type="submit" class="btn full" id="authBtn">登录</button>
+      </form>
+      <div class="err" id="authErr" role="alert"></div>
+    </section>
+
+    <div id="panel" style="display:none">
+      <div class="toolbar">
+        <button type="button" class="btn" id="refreshBtn">刷新数据</button>
+        <a class="btn secondary" href="/api/admin/backup" download>备份数据库</a>
+        <span class="spacer"></span>
+        <span class="hint" id="refreshInfo">每 20 秒自动刷新</span>
+      </div>
+
+      <section class="card">
+        <h2>分享与二维码</h2>
+        <div class="link-row">
+          <label for="frontLink">前台链接</label>
+          <input id="frontLink" readonly>
+          <button type="button" class="btn small secondary" data-copy="frontLink">复制</button>
+        </div>
+        <div class="link-row">
+          <label for="adminLink">后台链接</label>
+          <input id="adminLink" readonly>
+          <button type="button" class="btn small secondary" data-copy="adminLink">复制</button>
+        </div>
+        <div class="qr-grid">
+          <div class="qr-box">
+            <strong>前台二维码（分享给买家卖家）</strong>
+            <img id="frontQr" alt="前台二维码">
+            <a href="/api/admin/qr?target=front&download=1">下载前台二维码</a>
+          </div>
+          <div class="qr-box">
+            <strong>后台二维码（仅供管理员）</strong>
+            <img id="adminQr" alt="后台二维码">
+            <a href="/api/admin/qr?target=admin&download=1">下载后台二维码</a>
+          </div>
+        </div>
+      </section>
+
+      <nav class="tabs" aria-label="后台视图">
+        <button type="button" class="tab active" data-view="books">求购 / 在售</button>
+        <button type="button" class="tab" data-view="matches">自动匹配</button>
+        <button type="button" class="tab" data-view="notices">全部通知</button>
+      </nav>
+
+      <section id="view-books">
+        <div class="card">
+          <h2>全部求购与卖书记录</h2>
+          <div id="booksList"></div>
+        </div>
+      </section>
+
+      <section id="view-matches" style="display:none">
+        <div class="card">
+          <h2>自动匹配结果</h2>
+          <p class="hint">总分 105，60 分及以上进入候选；每个求购最多显示 10 个候选。撮合后双方各收到一条含对方联系方式的通知。</p>
+          <div id="matchesList"></div>
+        </div>
+      </section>
+
+      <section id="view-notices" style="display:none">
+        <div class="card">
+          <h2>全部撮合通知</h2>
+          <div id="noticesList"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const $ = function (id) { return document.getElementById(id); };
+    let isSetup = false;
+    let refreshing = false;
+
+    function escapeHtml(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, function (char) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char];
+      });
+    }
+
+    async function request(url, options) {
+      const response = await fetch(url, options || {});
+      let data;
+      try { data = await response.json(); }
+      catch (error) { data = { error: '服务器返回格式不正确' }; }
+      if (!response.ok) {
+        if (response.status === 401 && url !== '/api/login') showAuth(false);
+        throw new Error(data.error || '请求失败');
+      }
+      return data;
+    }
+
+    function postJSON(url, payload) {
+      return request(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+    }
+
+    function showAuth(adminExists) {
+      isSetup = adminExists;
+      $('panel').style.display = 'none';
+      $('authBox').style.display = 'block';
+      $('logoutBtn').style.display = 'none';
+      $('password').value = '';
+      $('confirmPassword').value = '';
+      $('confirmGroup').style.display = adminExists ? 'none' : 'block';
+      $('confirmPassword').required = !adminExists;
+      $('password').autocomplete = adminExists ? 'current-password' : 'new-password';
+      $('authTitle').textContent = adminExists ? '后台登录' : '首次使用 · 设置管理员密码';
+      $('authHint').textContent = adminExists
+        ? '请输入你自己设置的管理员密码。'
+        : '请设置 8 到 128 位密码。代码中没有默认密码，设置后自动登录。';
+      $('authBtn').textContent = adminExists ? '登录' : '设置密码并进入后台';
+    }
+
+    async function loadStatus() {
+      try {
+        const data = await request('/api/status');
+        if (data.adminSet && data.loggedIn) showPanel();
+        else showAuth(data.adminSet);
+      } catch (error) {
+        $('authErr').textContent = error.message;
+      }
+    }
+
+    $('authForm').addEventListener('submit', async function (event) {
+      event.preventDefault();
+      $('authErr').textContent = '';
+      const password = $('password').value;
+      if (password.length < 8 || password.length > 128) {
+        $('authErr').textContent = '密码需为 8 到 128 个字符';
+        return;
+      }
+      if (!isSetup && password !== $('confirmPassword').value) {
+        $('authErr').textContent = '两次输入的密码不一致';
+        return;
+      }
+      $('authBtn').disabled = true;
+      try {
+        await postJSON(isSetup ? '/api/login' : '/api/setup', { password: password });
+        showPanel();
+      } catch (error) {
+        $('authErr').textContent = error.message;
+      } finally {
+        $('authBtn').disabled = false;
+      }
+    });
+
+    $('logoutBtn').addEventListener('click', async function () {
+      await postJSON('/api/logout', {});
+      location.reload();
+    });
+
+    function showPanel() {
+      $('authBox').style.display = 'none';
+      $('panel').style.display = 'block';
+      $('logoutBtn').style.display = 'inline-block';
+      const base = location.origin;
+      $('frontLink').value = base + '/';
+      $('adminLink').value = base + '/admin';
+      $('frontQr').src = '/api/admin/qr?target=front&t=' + Date.now();
+      $('adminQr').src = '/api/admin/qr?target=admin&t=' + Date.now();
+      refreshAll();
+    }
+
+    document.querySelectorAll('[data-copy]').forEach(function (button) {
+      button.addEventListener('click', async function () {
+        const input = $(button.dataset.copy);
+        try {
+          await navigator.clipboard.writeText(input.value);
+          button.textContent = '已复制';
+          setTimeout(function () { button.textContent = '复制'; }, 1500);
+        } catch (error) {
+          input.select();
+          alert('已选中链接，请按 Ctrl+C 复制。');
+        }
+      });
+    });
+
+    document.querySelectorAll('.tab').forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        document.querySelectorAll('.tab').forEach(function (item) { item.classList.remove('active'); });
+        tab.classList.add('active');
+        ['books', 'matches', 'notices'].forEach(function (view) {
+          $('view-' + view).style.display = view === tab.dataset.view ? 'block' : 'none';
+        });
+      });
+    });
+
+    $('refreshBtn').addEventListener('click', function () { refreshAll(); });
+
+    async function refreshAll() {
+      if (refreshing || $('panel').style.display === 'none') return;
+      refreshing = true;
+      $('refreshBtn').disabled = true;
+      try {
+        await Promise.all([loadBooks(), loadMatches(), loadNotices()]);
+        $('refreshInfo').textContent = '更新于 ' + new Date().toLocaleTimeString() + '；每 20 秒自动刷新';
+      } finally {
+        refreshing = false;
+        $('refreshBtn').disabled = false;
+      }
+    }
+
+    async function loadBooks() {
+      const container = $('booksList');
+      try {
+        const rows = await request('/api/admin/books');
+        if (!rows.length) {
+          container.innerHTML = '<div class="empty">暂无记录。手机或电脑提交后，点“刷新数据”即可看到。</div>';
+          return;
+        }
+        let html = '<div class="table-scroll"><table><thead><tr>' +
+          '<th>编号</th><th>类型</th><th>书名</th><th>版本</th><th>价格</th><th>交易方式</th><th>学校</th><th>联系方式</th><th>信用</th><th>状态</th><th>时间</th>' +
+          '</tr></thead><tbody>';
+        rows.forEach(function (row) {
+          html += '<tr><td>' + row.id + '</td><td><span class="tag ' + row.type + '">' +
+            (row.type === 'buy' ? '求购' : '卖书') + '</span></td><td>' + escapeHtml(row.title) + '</td><td>' +
+            escapeHtml(row.edition || '—') + '</td><td>' + (row.price == null ? '—' : escapeHtml(row.price)) + '</td><td>' +
+            escapeHtml(row.trade_method || '—') + '</td><td>' + escapeHtml(row.school || '—') + '</td><td>' +
+            escapeHtml(row.contact) + '</td><td>' + Number(row.credit || 0) + '</td><td>' +
+            (row.status === 'matched' ? '<span class="tag matched">已撮合</span>' : '待撮合') + '</td><td>' +
+            escapeHtml(row.created_at) + '</td></tr>';
+        });
+        container.innerHTML = html + '</tbody></table></div>';
+      } catch (error) {
+        container.innerHTML = '<p class="err">' + escapeHtml(error.message) + '</p>';
+      }
+    }
+
+    async function loadMatches() {
+      const container = $('matchesList');
+      try {
+        const groups = await request('/api/admin/matches');
+        if (!groups.length) {
+          container.innerHTML = '<div class="empty">暂无候选。需要有待撮合的求购和卖书，且匹配分数不低于 60。</div>';
+          return;
+        }
+        let html = '';
+        groups.forEach(function (group) {
+          html += '<div class="match-block"><strong>求购 #' + group.buy.id + '：《' + escapeHtml(group.buy.title) +
+            '》</strong><div class="hint">预算 ' + (group.buy.price == null ? '未填' : escapeHtml(group.buy.price) + ' 元') +
+            '；' + escapeHtml(group.buy.school || '学校未填') + '；候选 ' + group.candidates.length + ' 个</div>';
+          group.candidates.forEach(function (candidate) {
+            html += '<div class="cand"><div class="info">卖书 #' + candidate.sell.id + '：《' + escapeHtml(candidate.sell.title) +
+              '》<br><span class="hint">' + escapeHtml(candidate.sell.edition || '版本未填') + '；售价 ' +
+              (candidate.sell.price == null ? '未填' : escapeHtml(candidate.sell.price) + ' 元') + '；' +
+              escapeHtml(candidate.sell.trade_method || '交易方式未填') + '；' + escapeHtml(candidate.sell.school || '学校未填') +
+              '</span> <span class="score">' + candidate.score + ' 分</span></div>' +
+              '<button type="button" class="btn small match" data-buy="' + group.buy.id + '" data-sell="' + candidate.sell.id + '">撮合</button></div>';
+          });
+          html += '</div>';
+        });
+        container.innerHTML = html;
+      } catch (error) {
+        container.innerHTML = '<p class="err">' + escapeHtml(error.message) + '</p>';
+      }
+    }
+
+    $('matchesList').addEventListener('click', async function (event) {
+      const button = event.target.closest('button[data-buy][data-sell]');
+      if (!button) return;
+      if (!confirm('确定撮合这一对买卖吗？系统会向双方分别写入通知。')) return;
+      button.disabled = true;
+      button.textContent = '撮合中…';
+      try {
+        const data = await postJSON('/api/admin/match', {
+          buyId: Number(button.dataset.buy),
+          sellId: Number(button.dataset.sell)
+        });
+        alert('撮合成功，匹配度 ' + data.score + ' 分，双方通知已写入。');
+        await refreshAll();
+      } catch (error) {
+        alert('撮合失败：' + error.message);
+        button.disabled = false;
+        button.textContent = '撮合';
+      }
+    });
+
+    async function loadNotices() {
+      const container = $('noticesList');
+      try {
+        const rows = await request('/api/admin/notices');
+        if (!rows.length) {
+          container.innerHTML = '<div class="empty">暂无通知。</div>';
+          return;
+        }
+        container.innerHTML = rows.map(function (notice) {
+          return '<div class="notice-item">通知 #' + notice.id + '：' + escapeHtml(notice.message) +
+            '<time>' + escapeHtml(notice.created_at) + '</time></div>';
+        }).join('');
+      } catch (error) {
+        container.innerHTML = '<p class="err">' + escapeHtml(error.message) + '</p>';
+      }
+    }
+
+    setInterval(function () { refreshAll(); }, 20000);
+    loadStatus();
+  </script>
+</body>
+</html>

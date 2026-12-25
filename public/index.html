@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="二手书求购与卖书语音登记、个人撮合通知查询">
+  <title>二手书撮合 · 求购 / 卖书</title>
+  <style>
+    :root {
+      --primary: #2457c5;
+      --primary-dark: #193f91;
+      --green: #137a3d;
+      --red: #b42318;
+      --bg: #f4f6fa;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #667085;
+      --border: #dfe4ec;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: wait; opacity: .65; }
+    .top { background: linear-gradient(135deg, #193f91, #3978e8); color: #fff; padding: 30px 20px; text-align: center; }
+    .top h1 { margin: 0 0 6px; font-size: 25px; }
+    .top p { margin: 0; font-size: 14px; opacity: .94; }
+    .wrap { width: min(600px, 100%); margin: 0 auto; padding: 0 14px 40px; }
+    .card { background: var(--card); border: 1px solid #e9edf3; border-radius: 16px; padding: 20px; margin-top: 18px; box-shadow: 0 6px 20px rgba(31, 41, 55, .06); }
+    .card h2, .card h3 { margin: 0 0 12px; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .tab { padding: 12px 8px; border-radius: 10px; background: #eef1f6; color: var(--text); border: 2px solid transparent; font-weight: 650; }
+    .tab.active { background: #f7faff; border-color: var(--primary); color: var(--primary); }
+    .voice-btn, .submit, .secondary { width: 100%; border-radius: 10px; padding: 13px; font-weight: 650; }
+    .voice-btn { margin-top: 16px; border: 1px solid #bfd1f4; background: #eef4ff; color: var(--primary); }
+    .voice-btn.recording { background: #fff0f0; color: var(--red); border-color: #efb4b4; }
+    .voice-hint, .hint { font-size: 13px; color: var(--muted); }
+    .voice-hint { text-align: center; margin: 7px 0 12px; }
+    .voice-text { display: none; margin: 8px 0; padding: 10px; border-radius: 8px; background: #f5f7fb; font-size: 13px; }
+    label { display: block; font-size: 14px; font-weight: 600; margin: 13px 0 6px; }
+    .req { color: var(--red); }
+    input, select, textarea { width: 100%; padding: 11px 12px; border: 1px solid var(--border); border-radius: 9px; font-size: 16px; background: #fbfcfe; color: var(--text); }
+    input:focus, select:focus, textarea:focus, button:focus-visible { outline: 3px solid rgba(36, 87, 197, .18); outline-offset: 1px; border-color: var(--primary); }
+    textarea { resize: vertical; }
+    .submit { margin-top: 18px; border: 0; background: var(--primary); color: #fff; font-size: 17px; }
+    .submit:hover { background: var(--primary-dark); }
+    .secondary { margin-top: 10px; border: 1px solid var(--primary); background: #fff; color: var(--primary); }
+    .result { display: none; margin-top: 14px; padding: 14px; border-radius: 10px; font-size: 14px; }
+    .result.ok { display: block; background: #edf9f1; color: #105d31; border: 1px solid #b9e8cb; }
+    .result.err { display: block; background: #fff1f0; color: var(--red); border: 1px solid #f5c2c2; }
+    .token-big { display: block; overflow-wrap: anywhere; font-family: Consolas, monospace; font-size: 20px; font-weight: 800; letter-spacing: 1px; color: var(--primary); text-align: center; margin: 10px 0; user-select: all; }
+    .notice-item, .book-item { padding: 11px 12px; border-radius: 8px; margin-top: 9px; font-size: 14px; }
+    .notice-item { border-left: 4px solid var(--green); background: #f1faf4; }
+    .book-item { border-left: 4px solid var(--primary); background: #f3f6fc; }
+    .notice-item time, .book-item small { display: block; color: var(--muted); margin-top: 4px; }
+    .error-text { color: var(--red); font-size: 14px; }
+    .footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 18px; }
+    @media (max-width: 420px) {
+      .card { padding: 16px; }
+      .top { padding: 24px 16px; }
+      .token-big { font-size: 17px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <h1>二手书撮合</h1>
+    <p>语音或手动登记求购、卖书，使用查询码查看自己的撮合通知</p>
+  </header>
+
+  <main class="wrap">
+    <section class="card" aria-labelledby="formTitle">
+      <h2 id="formTitle">发布一条记录</h2>
+      <div class="tabs" role="group" aria-label="记录类型">
+        <button type="button" class="tab active" data-type="buy" aria-pressed="true">我要买（求购）</button>
+        <button type="button" class="tab" data-type="sell" aria-pressed="false">我要卖（卖书）</button>
+      </div>
+
+      <button type="button" class="voice-btn" id="voiceBtn">开始语音录入</button>
+      <div class="voice-hint">推荐 Chrome / Edge。语音后请核对表单，并补充联系方式。</div>
+      <div class="voice-text" id="voiceText" aria-live="polite"></div>
+
+      <form id="bookForm">
+        <label for="title">书名 <span class="req">*</span></label>
+        <input type="text" id="title" maxlength="120" placeholder="例如：高等数学" required>
+
+        <label for="author">作者 / 出版社（选填）</label>
+        <input type="text" id="author" maxlength="120" placeholder="例如：同济大学数学系">
+
+        <label for="edition">版本（选填）</label>
+        <input type="text" id="edition" maxlength="60" placeholder="例如：第七版">
+
+        <label for="price" id="priceLabel">期望价格（元，选填）</label>
+        <input type="number" id="price" min="0" max="100000" step="0.01" inputmode="decimal" placeholder="例如：30">
+
+        <label for="trade_method">交易方式（选填）</label>
+        <select id="trade_method">
+          <option value="">请选择</option>
+          <option value="当面交易">当面交易</option>
+          <option value="校内自提">校内自提</option>
+          <option value="邮寄快递">邮寄快递</option>
+        </select>
+
+        <label for="school">学校（选填，同校可加分）</label>
+        <input type="text" id="school" maxlength="80" placeholder="例如：北京大学">
+
+        <label for="contact">联系方式（手机号或微信号） <span class="req">*</span></label>
+        <input type="text" id="contact" maxlength="100" placeholder="仅在撮合后通过个人通知告知对方" required>
+
+        <label for="note">备注（选填）</label>
+        <textarea id="note" maxlength="500" rows="2" placeholder="例如：九成新，无笔记"></textarea>
+
+        <button type="submit" class="submit" id="submitBtn">提交</button>
+      </form>
+      <div class="result" id="result" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="card" aria-labelledby="queryTitle">
+      <h2 id="queryTitle">查我的通知</h2>
+      <p class="hint">只能查询该查询码对应记录的通知，不能查看别人的记录或全量匹配池。</p>
+      <form id="queryForm">
+        <label for="queryToken">我的查询码</label>
+        <input type="text" id="queryToken" maxlength="64" autocomplete="off" placeholder="粘贴提交后得到的查询码" required>
+        <button type="submit" class="secondary" id="queryBtn">查询我的通知</button>
+      </form>
+      <div id="myNotices" aria-live="polite"></div>
+    </section>
+
+    <p class="footer">交易前请自行核验书籍和对方身份，注意个人财产与信息安全。</p>
+  </main>
+
+  <script>
+    const $ = function (id) { return document.getElementById(id); };
+    let currentType = 'buy';
+
+    function setType(type) {
+      currentType = type;
+      document.querySelectorAll('.tab').forEach(function (tab) {
+        const active = tab.dataset.type === type;
+        tab.classList.toggle('active', active);
+        tab.setAttribute('aria-pressed', String(active));
+      });
+      $('priceLabel').textContent = type === 'buy' ? '期望价格（元，选填）' : '出售价格（元，选填）';
+    }
+
+    document.querySelectorAll('.tab').forEach(function (tab) {
+      tab.addEventListener('click', function () { setType(tab.dataset.type); });
+    });
+
+    function escapeHtml(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, function (char) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char];
+      });
+    }
+
+    async function postJSON(url, payload) {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      let data;
+      try { data = await response.json(); }
+      catch (error) { data = { error: '服务器返回格式不正确' }; }
+      if (!response.ok) {
+        const requestError = new Error(data.error || '请求失败');
+        requestError.status = response.status;
+        throw requestError;
+      }
+      return data;
+    }
+
+    // Web Speech API 需要支持的浏览器、网络，以及 HTTPS 或 localhost。
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let listening = false;
+
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.lang = 'zh-CN';
+      recognition.continuous = false;
+      recognition.interimResults = false;
+
+      recognition.onresult = function (event) {
+        const text = event.results[0][0].transcript;
+        $('voiceText').style.display = 'block';
+        $('voiceText').textContent = '识别原文：' + text;
+        fillFromVoice(text);
+      };
+      recognition.onerror = function (event) {
+        const messages = {
+          'not-allowed': '麦克风权限被拒绝，请允许权限或改用手动输入。',
+          'network': '语音识别联网失败，请检查网络或改用手动输入。',
+          'no-speech': '没有听到声音，请靠近麦克风再试。'
+        };
+        alert(messages[event.error] || '语音识别失败，请改用手动输入。');
+      };
+      recognition.onend = function () {
+        listening = false;
+        $('voiceBtn').classList.remove('recording');
+        $('voiceBtn').textContent = '开始语音录入';
+      };
+      $('voiceBtn').addEventListener('click', function () {
+        if (listening) { recognition.stop(); return; }
+        try {
+          recognition.start();
+          listening = true;
+          $('voiceBtn').classList.add('recording');
+          $('voiceBtn').textContent = '正在听，请说话；再点一次停止';
+        } catch (error) {
+          alert('无法启动语音识别：' + error.message);
+        }
+      });
+    } else {
+      $('voiceBtn').disabled = true;
+      $('voiceBtn').textContent = '当前浏览器不支持语音，请使用下方表单';
+    }
+
+    function fillFromVoice(rawText) {
+      let text = String(rawText || '').trim();
+      if (/求购|我要买|我想买|想买|买一本/.test(text)) setType('buy');
+      if (/我要卖|我想卖|出售|卖一本/.test(text)) setType('sell');
+
+      const priceMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:元|块|块钱|人民币)/);
+      if (priceMatch) {
+        $('price').value = priceMatch[1];
+        text = text.replace(priceMatch[0], ' ');
+      }
+
+      const editionMatch = text.match(/第\s*[一二三四五六七八九十百零〇两\d]+\s*版|\d{4}\s*年(?:新版|版)?/);
+      if (editionMatch) {
+        $('edition').value = editionMatch[0].replace(/\s+/g, '');
+        text = text.replace(editionMatch[0], ' ');
+      }
+
+      if (/邮寄|快递|包邮/.test(text)) {
+        $('trade_method').value = '邮寄快递';
+        text = text.replace(/邮寄|快递|包邮/g, ' ');
+      } else if (/自提|校内取|学校拿/.test(text)) {
+        $('trade_method').value = '校内自提';
+        text = text.replace(/自提|校内取|学校拿/g, ' ');
+      } else if (/当面/.test(text)) {
+        $('trade_method').value = '当面交易';
+        text = text.replace(/当面(?:交易)?/g, ' ');
+      }
+
+      const schoolMatch = text.match(/(?:^|[，,。；;\s])([\u4e00-\u9fa5]{2,12}(?:大学|学院|学校))(?=$|[，,。；;\s])/);
+      if (schoolMatch) {
+        $('school').value = schoolMatch[1];
+        text = text.replace(schoolMatch[1], ' ');
+      }
+
+      text = text
+        .replace(/^(?:你好|您好|麻烦|请帮我|帮我|我想|我要|求购|出售|买一本|卖一本|想买|想卖|买|卖)+/g, '')
+        .replace(/[《》<>【】\[\]()（）]/g, '')
+        .replace(/[，,。；;、\s]+$/g, '')
+        .trim();
+      if (text) $('title').value = text.slice(0, 120);
+    }
+
+    $('bookForm').addEventListener('submit', async function (event) {
+      event.preventDefault();
+      const result = $('result');
+      result.className = 'result';
+      result.style.display = 'none';
+      $('submitBtn').disabled = true;
+      $('submitBtn').textContent = '正在提交…';
+
+      const payload = {
+        type: currentType,
+        title: $('title').value.trim(),
+        author: $('author').value.trim(),
+        edition: $('edition').value.trim(),
+        price: $('price').value,
+        trade_method: $('trade_method').value,
+        school: $('school').value.trim(),
+        contact: $('contact').value.trim(),
+        note: $('note').value.trim()
+      };
+
+      try {
+        const data = await postJSON('/api/books', payload);
+        result.className = 'result ok';
+        result.style.display = 'block';
+        result.innerHTML = '提交成功。请保存下面的查询码，刷新页面后可用它查询自己的通知：' +
+          '<span class="token-big" id="newToken"></span>' +
+          '<button type="button" class="secondary" id="copyTokenBtn">复制查询码</button>';
+        $('newToken').textContent = data.token;
+        $('queryToken').value = data.token;
+        $('bookForm').reset();
+        $('copyTokenBtn').addEventListener('click', async function () {
+          try {
+            await navigator.clipboard.writeText(data.token);
+            $('copyTokenBtn').textContent = '已复制';
+          } catch (error) {
+            alert('请长按或选中查询码手动复制。');
+          }
+        });
+      } catch (error) {
+        result.className = 'result err';
+        result.style.display = 'block';
+        result.textContent = error.message || '提交失败';
+      } finally {
+        $('submitBtn').disabled = false;
+        $('submitBtn').textContent = '提交';
+      }
+    });
+
+    $('queryForm').addEventListener('submit', async function (event) {
+      event.preventDefault();
+      const box = $('myNotices');
+      $('queryBtn').disabled = true;
+      $('queryBtn').textContent = '正在查询…';
+      box.textContent = '';
+      try {
+        const data = await postJSON('/api/my-notices', { token: $('queryToken').value.trim() });
+        let html = data.myBooks.map(function (book) {
+          return '<div class="book-item">我的' + (book.type === 'buy' ? '求购' : '卖书') +
+            '：《' + escapeHtml(book.title) + '》 · ' + (book.status === 'matched' ? '已撮合' : '待撮合') +
+            '<small>' + escapeHtml(book.created_at) + '</small></div>';
+        }).join('');
+        if (!data.notices.length) {
+          html += '<p class="hint">暂无撮合通知，管理员撮合后会显示在这里。</p>';
+        } else {
+          html += data.notices.map(function (notice) {
+            return '<div class="notice-item">' + escapeHtml(notice.message) +
+              '<time>' + escapeHtml(notice.created_at) + '</time></div>';
+          }).join('');
+        }
+        box.innerHTML = html;
+      } catch (error) {
+        box.innerHTML = '<p class="error-text">' + escapeHtml(error.message) + '</p>';
+      } finally {
+        $('queryBtn').disabled = false;
+        $('queryBtn').textContent = '查询我的通知';
+      }
+    });
+  </script>
+</body>
+</html>

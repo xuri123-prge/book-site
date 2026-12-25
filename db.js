@@ -15,6 +15,18 @@ let mode = 'sqlite';
 let sdb = null;   // sql.js 数据库
 let pool = null;  // pg 连接池
 
+// Neon 等托管 Postgres 的连接串可能带 channel_binding=require；
+// node-postgres 部分版本不认这个参数，去掉后照常走 TLS + SCRAM 登录。
+function sanitizeDatabaseUrl(raw) {
+  try {
+    const parsed = new URL(raw);
+    parsed.searchParams.delete('channel_binding');
+    return parsed.toString();
+  } catch (error) {
+    return raw;
+  }
+}
+
 // ---------------------------------------------------------------- Postgres 建表
 const PG_SCHEMA = `
   CREATE TABLE IF NOT EXISTS users (
@@ -102,7 +114,7 @@ async function initDb() {
     mode = 'postgres';
     const { Pool } = require('pg');
     pool = new Pool({
-      connectionString: DATABASE_URL,
+      connectionString: sanitizeDatabaseUrl(DATABASE_URL),
       ssl: /sslmode=disable/.test(DATABASE_URL) ? false : { rejectUnauthorized: false },
       max: 5,
       idleTimeoutMillis: 10000,

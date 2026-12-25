@@ -6,7 +6,14 @@ const crypto = require('crypto');
 const cookieParser = require('cookie-parser');
 const jwt = require('jsonwebtoken');
 const QRCode = require('qrcode');
-const { initDb, all, get, run, transaction, exportDb, hashPassword } = require('./db');
+const { initDb, all, get, run, transaction, exportDb, getDbMode, hashPassword } = require('./db');
+
+// Express 4 不会自动捕获 async 处理器里抛出的异常，统一包一层交给错误中间件。
+function asyncHandler(handler) {
+  return function (req, res, next) {
+    Promise.resolve(handler(req, res, next)).catch(next);
+  };
+}
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -43,7 +50,7 @@ app.get('/admin', function (req, res) {
 });
 
 app.get('/api/health', function (req, res) {
-  res.json({ ok: true });
+  res.json({ ok: true, db: getDbMode() });
 });
 
 function normalize(value) {
@@ -120,8 +127,9 @@ function matchScore(buy, sell) {
 }
 
 // 后台状态：第一次打开 adminSet=false，由访客自己设置管理员密码。
-app.get('/api/status', function (req, res) {
-  const adminSet = get('SELECT COUNT(*) AS count FROM users').count > 0;
+app.get('/api/status', asyncHandler(async function (req, res) {
+  const userCount = await get('SELECT COUNT(*) AS count FROM users');
+  const adminSet = Number(userCount.count) > 0;
   let loggedIn = false;
   const token = req.cookies && req.cookies[COOKIE_NAME];
   if (adminSet && token) {
@@ -130,10 +138,11 @@ app.get('/api/status', function (req, res) {
     } catch (error) {}
   }
   res.json({ adminSet: adminSet, loggedIn: loggedIn });
-});
+}));
 
-app.post('/api/setup', function (req, res) {
-  if (get('SELECT COUNT(*) AS count FROM users').count > 0) {
+app.post('/api/setup', asyncHandler(async function (req, res) {
+  const userCount = await get('SELECT COUNT(*) AS count FROM users');
+  if (Number(userCount.count) > 0) {
     return res.status(403).json({ error: '管理员已存在，请直接登录' });
   }
   const password = String((req.body || {}).password || '');
@@ -141,13 +150,13 @@ app.post('/api/setup', function (req, res) {
     return res.status(400).json({ error: '密码需为 8 到 128 个字符' });
   }
   const salt = crypto.randomBytes(16).toString('hex');
-  run('INSERT INTO users (password_hash, salt) VALUES (?, ?)', [hashPassword(password, salt), salt]);
+  await run('INSERT INTO users (password_hash, salt) VALUES (?, ?)', [hashPassword(password, salt), salt]);
   signAdminCookie(res);
   res.json({ ok: true });
-});
+}));
 
-app.post('/api/login', function (req, res) {
-  const user = get('SELECT * FROM users ORDER BY id LIMIT 1');
+app.post('/api/login', asyncHandler(async function (req, res) {
+  const user = await get('SELECT * FROM users ORDER BY id LIMIT 1');
   if (!user) return res.status(400).json({ error: '尚未设置密码，请先设置' });
 
   const password = String((req.body || {}).password || '');
@@ -158,15 +167,15 @@ app.post('/api/login', function (req, res) {
 
   signAdminCookie(res);
   res.json({ ok: true });
-});
+}));
 
 app.post('/api/logout', function (req, res) {
   res.clearCookie(COOKIE_NAME, { path: '/' });
   res.json({ ok: true });
 });
 
-// 前台提交求购或卖书。所有设备都写入同一个服务器 SQLite 数据库。
-app.post('/api/books', function (req, res) {
+// 前台提交求购或卖书。所有设备都写入同一个数据库（云端 Postgres，未配置时用本地 SQLite）。
+app.post('/api/books', asyncHandler(async function (req, res) {
   const body = req.body || {};
   const type = body.type;
   const title = cleanText(body.title, 120);
@@ -190,9 +199,9 @@ app.post('/api/books', function (req, res) {
   let token;
   do {
     token = crypto.randomBytes(16).toString('hex');
-  } while (get('SELECT id FROM books WHERE token = ?', [token]));
+  } while (await get('SELECT id FROM books WHERE token = ?', [token]));
 
-  run(`
+  await run(`
     INSERT INTO books (type, title, author, edition, price, trade_method, school, contact, note, token)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `, [
@@ -208,38 +217,38 @@ app.post('/api/books', function (req, res) {
     token
   ]);
   res.status(201).json({ ok: true, token: token });
-});
+}));
 
 // 只凭本条记录的随机查询码查自己的通知，不提供公开匹配池接口。
-app.post('/api/my-notices', function (req, res) {
+app.post('/api/my-notices', asyncHandler(async function (req, res) {
   const token = cleanText((req.body || {}).token, 64).toLowerCase();
   if (!/^[a-f0-9]{8,64}$/.test(token)) {
     return res.status(400).json({ error: '查询码格式不正确' });
   }
 
-  const myBooks = all(
+  const myBooks = await all(
     'SELECT id, type, title, status, created_at FROM books WHERE token = ? ORDER BY id DESC',
     [token]
   );
   if (!myBooks.length) return res.status(404).json({ error: '查询码不存在，请核对后重试' });
 
-  const notices = all(`
+  const notices = await all(`
     SELECT message, created_at FROM notices
     WHERE recipient_token = ?
        OR (recipient_token IS NULL AND (buy_token = ? OR sell_token = ?))
     ORDER BY id DESC LIMIT 50
   `, [token, token, token]);
   res.json({ notices: notices, myBooks: myBooks });
-});
+}));
 
 // 以下接口全部需要 JWT + HttpOnly cookie。
-app.get('/api/admin/books', auth, function (req, res) {
-  res.json(all('SELECT * FROM books ORDER BY id DESC'));
-});
+app.get('/api/admin/books', auth, asyncHandler(async function (req, res) {
+  res.json(await all('SELECT * FROM books ORDER BY id DESC'));
+}));
 
-app.get('/api/admin/matches', auth, function (req, res) {
-  const buys = all("SELECT * FROM books WHERE type = 'buy' AND status = 'pending' ORDER BY id DESC");
-  const sells = all("SELECT * FROM books WHERE type = 'sell' AND status = 'pending' ORDER BY id DESC");
+app.get('/api/admin/matches', auth, asyncHandler(async function (req, res) {
+  const buys = await all("SELECT * FROM books WHERE type = 'buy' AND status = 'pending' ORDER BY id DESC");
+  const sells = await all("SELECT * FROM books WHERE type = 'sell' AND status = 'pending' ORDER BY id DESC");
   const result = [];
 
   buys.forEach(function (buy) {
@@ -253,17 +262,17 @@ app.get('/api/admin/matches', auth, function (req, res) {
     if (top.length) result.push({ buy: buy, candidates: top });
   });
   res.json(result);
-});
+}));
 
-app.post('/api/admin/match', auth, function (req, res) {
+app.post('/api/admin/match', auth, asyncHandler(async function (req, res) {
   const buyId = Number((req.body || {}).buyId);
   const sellId = Number((req.body || {}).sellId);
   if (!Number.isInteger(buyId) || !Number.isInteger(sellId)) {
     return res.status(400).json({ error: '记录编号不正确' });
   }
 
-  const buy = get("SELECT * FROM books WHERE id = ? AND type = 'buy'", [buyId]);
-  const sell = get("SELECT * FROM books WHERE id = ? AND type = 'sell'", [sellId]);
+  const buy = await get("SELECT * FROM books WHERE id = ? AND type = 'buy'", [buyId]);
+  const sell = await get("SELECT * FROM books WHERE id = ? AND type = 'sell'", [sellId]);
   if (!buy || !sell) return res.status(404).json({ error: '求购或卖书记录不存在' });
   if (buy.status !== 'pending' || sell.status !== 'pending') {
     return res.status(409).json({ error: '其中一条记录已撮合，请刷新列表' });
@@ -279,7 +288,7 @@ app.post('/api/admin/match', auth, function (req, res) {
     '买家联系方式：' + buy.contact + '；期望价：' + (buy.price == null ? '未填写' : buy.price + ' 元') +
     '；交易方式：' + (buy.trade_method || '未填写') + '。请自行核验对方并注意交易安全。';
 
-  transaction([
+  await transaction([
     {
       sql: 'INSERT INTO notices (buy_id, sell_id, buy_token, sell_token, recipient_token, message) VALUES (?, ?, ?, ?, ?, ?)',
       params: [buy.id, sell.id, buy.token, sell.token, buy.token, buyerMessage]
@@ -298,11 +307,11 @@ app.post('/api/admin/match', auth, function (req, res) {
     }
   ]);
   res.json({ ok: true, score: score });
-});
+}));
 
-app.get('/api/admin/notices', auth, function (req, res) {
-  res.json(all('SELECT id, buy_id, sell_id, message, created_at FROM notices ORDER BY id DESC'));
-});
+app.get('/api/admin/notices', auth, asyncHandler(async function (req, res) {
+  res.json(await all('SELECT id, buy_id, sell_id, message, created_at FROM notices ORDER BY id DESC'));
+}));
 
 // 后台内置二维码：无需把网址交给第三方二维码网站。
 app.get('/api/admin/qr', auth, async function (req, res, next) {
@@ -320,12 +329,14 @@ app.get('/api/admin/qr', auth, async function (req, res, next) {
   }
 });
 
-// 演示期间可手动下载 SQLite 备份；该文件包含联系方式，请妥善保管。
-app.get('/api/admin/backup', auth, function (req, res) {
-  res.setHeader('Content-Type', 'application/octet-stream');
-  res.setHeader('Content-Disposition', 'attachment; filename="books-backup.db"');
-  res.send(exportDb());
-});
+// 演示期间可手动下载备份；文件含联系方式，请妥善保管。
+// Postgres 模式导出 JSON（books-backup.json），本地 SQLite 模式导出 .db 文件。
+app.get('/api/admin/backup', auth, asyncHandler(async function (req, res) {
+  const backup = await exportDb();
+  res.setHeader('Content-Type', backup.contentType);
+  res.setHeader('Content-Disposition', 'attachment; filename="' + backup.filename + '"');
+  res.send(backup.data);
+}));
 
 app.use(function (error, req, res, next) {
   console.error(error);
